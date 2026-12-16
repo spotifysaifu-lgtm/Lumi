@@ -1,97 +1,23 @@
-
-name: Build Lumi APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-
-permissions:
-  contents: read
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
-    name: Extract and Build Lumi
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Extract Lumi ZIP
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-
-          test -f lumi2.zip || {
-            echo "ERROR: lumi2.zip not found"
-            exit 1
-          }
-
-          mkdir -p extracted
-          unzip -o lumi2.zip -d extracted
-
-      - name: Locate Android project
-        run: |
-          PROJECT_DIR=$(find extracted -name settings.gradle -type f -print -quit | xargs -r dirname)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: settings.gradle not found"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found: $PROJECT_DIR"
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: rm -rf lumi && mkdir lumi && unzip -q lumi2.zip -d lumi
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Configure Android SDK
-        run: |
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -name sdkmanager -type f | sort -V | tail -1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
-            exit 1
-          fi
-
-          echo "Using: $SDKMANAGER"
-
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Install Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-
-      - name: Download Lumi assets
-        run: |
-          cd "$PROJECT_DIR"
-          bash prebuild.sh
-
-      - name: Build Lumi APK
-        run: |
-          cd "$PROJECT_DIR"
-          gradle assembleDebug --stacktrace
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          gradle-version: '8.10.2'
+      - name: Build
+        working-directory: lumi
+        run: bash prebuild.sh && test -f app/src/main/assets/model-en-us/ready && gradle assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
-          name: Lumi-debug-apk
-          path: extracted/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: Lumi2-apk
+          path: lumi/app/build/outputs/apk/debug/app-debug.apk
