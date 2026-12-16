@@ -19,33 +19,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
       - name: Extract Lumi ZIP
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-
-          if [ ! -f "lumi2.zip" ]; then
-            echo "ERROR: lumi2.zip not found in repository root"
-            exit 1
-          fi
-
           mkdir -p extracted
           unzip -o lumi2.zip -d extracted
+          echo "Extraction completed"
+          find extracted -maxdepth 3 -type f
 
-          echo "ZIP extracted successfully"
-          find extracted -maxdepth 3 -type f | head -100
-
-      - name: Locate Gradle project
+      - name: Locate Android project
         run: |
-          PROJECT_DIR=$(find extracted -name gradlew -type f -print -quit | xargs -r dirname)
+          PROJECT_DIR=$(find extracted -name settings.gradle -type f -print -quit | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle wrapper not found in ZIP"
+            echo "ERROR: settings.gradle not found"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-          echo "Found project: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project found: $PROJECT_DIR"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -56,20 +50,30 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Build Lumi APK
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Download Lumi wake-word assets
         run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          if [ -f prebuild.sh ]; then
+            bash prebuild.sh
+          fi
+
+      - name: Build Debug APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Lumi-debug-apk
-          path: |
-            extracted/**/build/outputs/apk/debug/*.apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
