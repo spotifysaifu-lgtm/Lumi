@@ -18,6 +18,7 @@ jobs:
         working-directory: lumi
         run: |
           bash prebuild.sh
+          sed -i 's/as Process)/as java.lang.Process)/' app/src/main/java/com/lumi/app/LumiService.kt
           test -f app/src/main/assets/model-en-us/ready
           gradle assembleDebug > log.txt 2>&1 || { grep -E "^e:|error:" log.txt || tail -40 log.txt; exit 1; }
       - uses: actions/upload-artifact@v4
