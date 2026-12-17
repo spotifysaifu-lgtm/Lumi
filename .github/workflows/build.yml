@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: rm -rf lumi && mkdir lumi && unzip -q lumi2.zip -d lumi
+        run: rm -rf lumi && mkdir lumi && unzip -q lumi3.zip -d lumi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,10 +18,9 @@ jobs:
         working-directory: lumi
         run: |
           bash prebuild.sh
-          sed -i 's/\\\\"/\\"/g' app/src/main/java/com/lumi/app/LumiService.kt
           test -f app/src/main/assets/model-en-us/ready
           gradle assembleDebug > log.txt 2>&1 || { grep -E "^e:|error:" log.txt || tail -40 log.txt; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: Lumi2-apk
+          name: Lumi3-apk
           path: lumi/app/build/outputs/apk/debug/app-debug.apk
